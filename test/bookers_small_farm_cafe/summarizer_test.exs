@@ -98,6 +98,57 @@ defmodule BookersSmallFarmCafe.SummarizerTest do
       assert user_prompt =~ "[3] Metaculus (Forecasting, Global, 2026-12-17)"
     end
 
+    test "forces the submit_briefing tool and reads the draft from its input" do
+      test_process = self()
+
+      http_post = fn _url, _headers, request_body ->
+        send(test_process, {:request_json, Jason.decode!(request_body)})
+
+        {:ok,
+         %{
+           status: 200,
+           body:
+             Jason.encode!(%{
+               "stop_reason" => "tool_use",
+               "content" => [
+                 %{
+                   "type" => "tool_use",
+                   "name" => "submit_briefing",
+                   "input" => %{
+                     "title" => "Strait Pressure",
+                     "abstract" => "Deterrence dominates.",
+                     "body_markdown" => "## Bottom Line\n\nLine one\nline \"two\" [1]."
+                   }
+                 }
+               ]
+             })
+         }}
+      end
+
+      assert {:ok, draft} =
+               Anthropic.summarize(sample_items(), @context,
+                 api_key: @fake_api_key,
+                 http_post: http_post
+               )
+
+      assert draft.body_markdown == "## Bottom Line\n\nLine one\nline \"two\" [1]."
+
+      assert_received {:request_json, request_json}
+      assert request_json["tool_choice"] == %{"type" => "tool", "name" => "submit_briefing"}
+      assert [%{"name" => "submit_briefing", "input_schema" => schema}] = request_json["tools"]
+      assert schema["required"] == ["title", "abstract", "body_markdown"]
+    end
+
+    test "reports a reply cut off by the token limit" do
+      truncated_body =
+        Jason.encode!(%{
+          "stop_reason" => "max_tokens",
+          "content" => [%{"type" => "tool_use", "input" => %{"title" => "Half"}}]
+        })
+
+      assert {:error, :draft_truncated} = Anthropic.extract_draft(truncated_body)
+    end
+
     test "returns API errors without the key in them" do
       http_post = fn _url, _headers, _body ->
         {:ok,
