@@ -1,0 +1,10 @@
+/_build/
+/deps/
+/cover/
+/doc/
+erl_crash.dump
+*.ez
+/tmp/
+/_site/
+/.wrangler/
+/node_modules/

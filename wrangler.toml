@@ -1,0 +1,12 @@
+name = "bookers-small-farm-cafe"
+compatibility_date = "2025-01-01"
+
+# Static site only: Cloudflare serves _site/ directly; no Worker script runs.
+[assets]
+directory = "_site"
+not_found_handling = "404-page"
+html_handling = "drop-trailing-slash"
+
+[[routes]]
+pattern = "cafe.notspies.org"
+custom_domain = true
